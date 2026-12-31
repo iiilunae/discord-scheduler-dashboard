@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F0CDD2" />
+  <link rel="icon" type="image/jpeg" href="/avatar.jpg" />
+  <title>PulseSchedule — لوحة الأدوية والمذاكرة والتقويم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Notion-style Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-badge">
+            <img src="/avatar.jpg" alt="PulseSchedule" class="brand-avatar-img" />
+          </div>
+          <div class="brand-meta">
+            <div class="brand-name" id="sidebarBotName">PulseSchedule</div>
+            <div class="bot-status-pill" id="botStatusPill">
+              <span class="status-dot"></span>
+              <span id="botStatusText">وضع المعاينة</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary sidebar-add-btn" id="openNewModalBtn">
+        <span>＋</span>
+        <span>إضافة تذكير جديد</span>
+      </button>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group-label">مساحة العمل</div>
+        <button class="nav-item active" data-view="today">
+          <span class="nav-icon">☀️</span>
+          <span>اليوم</span>
+          <span class="nav-badge" id="navTodayBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="calendar">
+          <span class="nav-icon">🗓️</span>
+          <span>التقويم</span>
+        </button>
+
+        <div class="nav-group-label">القواعد والخطط</div>
+        <button class="nav-item" data-view="medications">
+          <span class="nav-icon">💊</span>
+          <span>الأدوية</span>
+          <span class="nav-badge" id="navMedsBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="study">
+          <span class="nav-icon">📚</span>
+          <span>جدول المذاكرة</span>
+        </button>
+        <button class="nav-item" data-view="all">
+          <span class="nav-icon">📋</span>
+          <span>كل التذكيرات</span>
+        </button>
+        <button class="nav-item" data-view="notebook">
+          <span class="nav-icon">📓</span>
+          <span>النوت بوك</span>
+        </button>
+        <button class="nav-item" data-view="music">
+          <span class="nav-icon">🎵</span>
+          <span>الميوزك</span>
+        </button>
+
+        <div class="nav-group-label" data-role="admin">التخصيص والإدارة</div>
+        <button class="nav-item" data-view="chat" data-role="admin">
+          <span class="nav-icon">💬</span>
+          <span>الشات</span>
+        </button>
+        <button class="nav-item" data-view="settings" data-role="admin">
+          <span class="nav-icon">⚙️</span>
+          <span>إعدادات البوت</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="auth-user-pill" id="authUserPill" style="display:none;">
+          <img id="authUserAvatar" src="" alt="User" />
+          <span id="authUserName">--</span>
+          <a href="/auth/logout" class="logout-btn" id="logoutLink">خروج</a>
+        </div>
+        <div class="footer-controls-row">
+          <button class="theme-toggle-btn" id="themeToggleBtn">
+            <span id="themeIcon">🌙</span>
+            <span id="themeLabel">داكن</span>
+          </button>
+          <button class="lang-toggle-btn" id="langToggleBtn">
+            <span>🌐</span>
+            <span id="langLabel">EN</span>
+          </button>
+        </div>
+        <div class="tz-indicator" id="tzIndicator">Africa/Cairo</div>
+      </div>
+    </aside>
+
+    <!-- Mobile Backdrop -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Main Workspace -->
+    <main class="main-area">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-right">
+          <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="القائمة">☰</button>
+          <div>
+            <h1 class="page-title" id="pageTitle">اليوم</h1>
+            <p class="page-subtitle" id="pageSubtitle">ملخص الأدوية والمذاكرة والمهام اليومية</p>
+          </div>
+        </div>
+        <div class="topbar-left">
+          <div class="today-clock" id="todayClock">--:--</div>
+          <button class="lang-pill-top" id="langTopBtn" title="Switch language">EN</button>
+          <button class="btn-secondary" id="quickAddMedBtn">💊 دواء</button>
+          <button class="btn-secondary" id="quickAddStudyBtn">📚 مذاكرة</button>
+        </div>
+      </header>
+
+      <!-- Standalone Notice Banner (hidden when Discord bot is online) -->
+      <div class="info-banner" id="standaloneBanner" style="display:none;">
+        <span>✨ الداشبورد شغالة الآن في <strong>وضع المعاينة المحلي</strong> — أضف <code>BOT_TOKEN</code> في ملف <code>.env</code> لتفعيل إشعارات الديسكورد الحية.</span>
+        <button class="link-btn" id="bannerGoSettingsBtn">الإعدادات ←</button>
+      </div>
+
+      <!-- Views Container -->
+      <div class="content-area">
+        <!-- VIEW 1: TODAY (Notion Agenda) -->
+        <section class="view active" id="view-today">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">إنجاز اليوم</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value" id="kpiDoneRatio">0/0</span>
+                <span class="kpi-pill green" id="kpiPercent">0%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" id="kpiProgressFill" style="width:0%"></div></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">💊 أدوية اليوم</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value" id="kpiMedsRatio">0/0</span>
+                <span class="kpi-sub">جرعة</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">📚 جلسات المذاكرة</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value" id="kpiStudyRatio">0/0</span>
+                <span class="kpi-sub">جلسة</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">🔥 التزام آخر 7 أيام</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value" id="kpiAdherence">100%</span>
+                <span class="kpi-sub">للأدوية</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="today-groups" id="todayGroups"></div>
+        </section>
+
+        <!-- VIEW 2: CALENDAR (Google Calendar style) -->
+        <section class="view" id="view-calendar">
+          <div class="calendar-toolbar">
+            <div class="cal-nav">
+              <button class="btn-secondary" id="calTodayBtn">اليوم</button>
+              <button class="icon-btn" id="calPrevBtn" title="السابق">→</button>
+              <button class="icon-btn" id="calNextBtn" title="التالي">←</button>
+              <h2 class="cal-heading" id="calHeading">--</h2>
+            </div>
+            <div class="segmented-control">
+              <button class="seg-btn active" data-calmode="month">شهري</button>
+              <button class="seg-btn" data-calmode="week">أسبوعي</button>
+            </div>
+          </div>
+
+          <div class="cal-legend">
+            <span class="legend-item"><i class="dot" style="background:#e11d48"></i>أدوية</span>
+            <span class="legend-item"><i class="dot" style="background:#6366f1"></i>مذاكرة</span>
+            <span class="legend-item"><i class="dot" style="background:#059669"></i>عادات</span>
+            <span class="legend-item"><i class="dot" style="background:#d97706"></i>مواعيد</span>
+            <span class="legend-item"><i class="dot" style="background:#64748b"></i>عام</span>
+          </div>
+
+          <div id="calendarMount"></div>
+        </section>
+
+        <!-- VIEW 3: MEDICATIONS -->
+        <section class="view" id="view-medications">
+          <div class="section-toolbar">
+            <div>
+              <h2>💊 متابعة الأدوية والفيتامينات</h2>
+              <p class="muted">يومي، يوم ويوم، كل X أيام، أو أسبوعي — مع جرعات ومواعيد متعددة في اليوم.</p>
+            </div>
+            <button class="btn-primary" id="addMedFromViewBtn">＋ إضافة دواء</button>
+          </div>
+          <div class="cards-grid" id="medicationsGrid"></div>
+        </section>
+
+        <!-- VIEW 4: STUDY SCHEDULE -->
+        <section class="view" id="view-study">
+          <div class="section-toolbar">
+            <div>
+              <h2>📚 جدول المذاكرة الأسبوعي</h2>
+              <p class="muted">تنظيم المواد والمواعيد والمدد بشكل أسبوعي واضح زي Google Calendar.</p>
+            </div>
+            <button class="btn-primary" id="addStudyFromViewBtn">＋ إضافة جلسة مذاكرة</button>
+          </div>
+          <div class="study-week-grid" id="studyWeekGrid"></div>
+        </section>
+
+        <!-- VIEW 5: ALL REMINDERS (Notion Database Table) -->
+        <section class="view" id="view-all">
+          <div class="section-toolbar wrap">
+            <div class="filter-row">
+              <input type="text" class="input search-input" id="allSearchInput" placeholder="🔍 ابحث في التذكيرات..." />
+              <select class="input" id="allCategoryFilter">
+                <option value="all">كل التصنيفات</option>
+                <option value="medication">💊 أدوية</option>
+                <option value="study">📚 مذاكرة</option>
+                <option value="habit">✨ عادات</option>
+                <option value="appointment">📅 مواعيد</option>
+                <option value="other">📌 عام</option>
+              </select>
+            </div>
+            <div class="toolbar-actions">
+              <button class="btn-secondary danger-ghost" id="clearSamplesBtn">مسح البيانات التجريبية</button>
+              <button class="btn-primary" id="addAllFromViewBtn">＋ إضافة تذكير</button>
+            </div>
+          </div>
+
+          <div class="notion-table-wrap">
+            <table class="notion-table">
+              <thead>
+                <tr>
+                  <th>الحالة</th>
+                  <th>العنوان</th>
+                  <th>التصنيف</th>
+                  <th>التكرار</th>
+                  <th>الأوقات</th>
+                  <th>التفاصيل</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="allTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- VIEW: NOTEBOOK -->
+        <section class="view" id="view-notebook">
+          <div class="section-toolbar wrap">
+            <div class="filter-row">
+              <input type="text" class="input search-input" id="noteSearchInput" placeholder="🔍 ابحث في الملاحظات..." />
+            </div>
+            <div class="toolbar-actions">
+              <button class="btn-primary" id="addNoteBtn">＋ ملاحظة جديدة</button>
+            </div>
+          </div>
+          <div class="notes-grid" id="notesGrid"></div>
+        </section>
+
+        <!-- VIEW: MUSIC -->
+        <section class="view" id="view-music">
+          <div class="music-layout">
+            <div class="music-card">
+              <div class="music-play-bar">
+                <select class="input" id="musicVoiceSelect"></select>
+                <input type="text" class="input" id="musicQueryInput" placeholder="ابحث عن أغنية أو الصق رابط يوتيوب..." />
+                <button type="button" class="btn-primary" id="musicPlayBtn">▶ تشغيل</button>
+              </div>
+              <div id="musicNowPlaying" class="music-now-playing"></div>
+            </div>
+            <div class="music-card">
+              <div class="music-queue-header">
+                <h3 id="musicQueueTitle">📋 قائمة الانتظار</h3>
+                <button type="button" class="icon-btn mini" id="musicRefreshBtn" title="تحديث">↻</button>
+              </div>
+              <div id="musicQueueList" class="music-queue-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: ADMIN CHAT (DMs) -->
+        <section class="view" id="view-chat">
+          <div class="chat-shell">
+            <aside class="chat-list-pane">
+              <div class="chat-mode-tabs">
+                <button type="button" class="chat-mode-btn active" data-chatmode="dms" id="chatModeDmsBtn">👤 DMs</button>
+                <button type="button" class="chat-mode-btn" data-chatmode="channels" id="chatModeChBtn">#️⃣ Channels</button>
+              </div>
+              <div class="chat-new-row" id="chatNewDmRow">
+                <input type="text" class="input" id="chatTargetIdInput" placeholder="User ID..." />
+                <button type="button" class="btn-secondary" id="chatStartNewBtn" title="محادثة جديدة">＋</button>
+              </div>
+              <div class="chat-convo-list" id="chatConvoList"></div>
+            </aside>
+            <div class="chat-thread-pane">
+              <div class="chat-thread-header">
+                <div id="chatThreadTitle">اختر محادثة</div>
+                <button type="button" class="icon-btn" id="chatRefreshBtn" title="تحديث">↻</button>
+              </div>
+              <div class="chat-messages" id="chatMessages"></div>
+
+              <!-- Reply Preview Bar -->
+              <div class="chat-reply-banner" id="replyPreviewBar" style="display:none;">
+                <span id="replyPreviewText">↩️</span>
+                <button type="button" class="icon-btn mini" id="cancelReplyBtn">✕</button>
+              </div>
+
+              <!-- Attachment Preview Bar -->
+              <div class="chat-attachment-banner" id="attachmentPreviewBar" style="display:none;">
+                <img id="attachmentPreviewImg" src="" alt="Preview" style="display:none;" />
+                <span id="attachmentPreviewName"></span>
+                <button type="button" class="icon-btn mini" id="cancelAttachmentBtn">✕</button>
+              </div>
+
+              <!-- Discord-style Tenor GIF Picker -->
+              <div class="gif-picker-popover" id="gifPickerPopover" style="display:none;">
+                <div class="gif-picker-header">
+                  <div class="gif-tabs-bar" id="gifTabsBar">
+                    <button type="button" class="gif-tab-btn active" data-giftab="categories">📂 الفئات</button>
+                    <button type="button" class="gif-tab-btn" data-giftab="trending">🔥 الرائج</button>
+                    <button type="button" class="gif-tab-btn" data-giftab="favorites">⭐ المفضلة</button>
+                  </div>
+                  <button type="button" class="icon-btn mini" id="closeGifPickerBtn">✕</button>
+                </div>
+                <div class="gif-search-row">
+                  <input type="text" id="gifSearchInput" class="input" placeholder="🔍 ابحث في Tenor عن أي GIF..." />
+                </div>
+                <div class="gif-grid" id="gifGrid"></div>
+              </div>
+
+              <form class="chat-compose" id="chatComposeForm">
+                <input type="file" id="chatFileInput" accept="image/*,video/*,.gif" style="display:none;" />
+                <button type="button" class="btn-secondary chat-tool-btn" id="attachFileBtn" title="رفع صورة أو ملف (أو Ctrl+V)">📷</button>
+                <button type="button" class="btn-secondary chat-tool-btn" id="toggleGifBtn" title="إرسال GIF">GIF</button>
+                <input type="text" class="input" id="chatComposeInput" placeholder="اكتب رسالتك هنا (أو الصق صورة Ctrl+V)..." autocomplete="off" />
+                <button type="submit" class="btn-primary" id="chatSendBtn">إرسال</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: SETTINGS -->
+        <section class="view" id="view-settings">
+          <div class="settings-card">
+            <h2>⚙️ إعدادات البوت والتنبيهات</h2>
+            <p class="muted">كل تعديل بيتحفظ فوراً ويسمّع في بوت ديسكورد.</p>
+
+            <form id="settingsForm" class="settings-form">
+              <div class="form-grid">
+                <div class="field">
+                  <label>اسم البوت</label>
+                  <input type="text" class="input" id="setBotName" placeholder="PulseSchedule" />
+                </div>
+                <div class="field">
+                  <label>الاسم اللطيف للمستخدم</label>
+                  <input type="text" class="input" id="setOwnerNick" placeholder="van" />
+                </div>
+                <div class="field">
+                  <label>المنطقة الزمنية (Timezone)</label>
+                  <select class="input" id="setTimezone">
+                    <option value="Africa/Cairo">Africa/Cairo (مصر)</option>
+                    <option value="Asia/Riyadh">Asia/Riyadh (السعودية)</option>
+                    <option value="Asia/Dubai">Asia/Dubai (الإمارات)</option>
+                    <option value="Asia/Amman">Asia/Amman (الأردن)</option>
+                    <option value="Africa/Casablanca">Africa/Casablanca (المغرب)</option>
+                    <option value="UTC">UTC</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>أسلوب الرسائل</label>
+                  <select class="input" id="setTone">
+                    <option value="caring">حنون ولطيف 🤍 (PulseSchedule)</option>
+                    <option value="concise">مختصر ومباشر</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>طريقة إرسال التذكير الافتراضية</label>
+                  <select class="input" id="setDeliveryMode">
+                    <option value="dm">رسالة خاصة (DM)</option>
+                    <option value="channel">قناة في السيرفر (Channel)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>تذكير متابعة تلقائي (بالدقائق)</label>
+                  <input type="number" class="input" id="setFollowUp" min="0" max="120" value="15" />
+                </div>
+                <div class="field">
+                  <label>Discord User ID (للـ DM أو المنشن)</label>
+                  <input type="text" class="input" id="setTargetUserId" placeholder="مثال: 123456789012345678" />
+                </div>
+                <div class="field">
+                  <label>قناة ديسكورد الافتراضية (Channel ID)</label>
+                  <input type="text" class="input" id="setTargetChannelId" placeholder="مثال: 123456789012345678" />
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">💾 حفظ الإعدادات</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Add/Edit Reminder Modal -->
+  <div class="modal-backdrop" id="reminderModal" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">إضافة تذكير جديد</h3>
+        <button class="icon-btn" id="closeModalBtn">✕</button>
+      </div>
+      <form id="reminderForm" class="modal-body" novalidate>
+        <input type="hidden" id="remId" />
+
+        <div class="field">
+          <label>التصنيف</label>
+          <div class="category-chips" id="modalCategoryChips">
+            <button type="button" class="cat-chip active" data-cat="medication">💊 دواء</button>
+            <button type="button" class="cat-chip" data-cat="study">📚 مذاكرة</button>
+            <button type="button" class="cat-chip" data-cat="habit">✨ عادة</button>
+            <button type="button" class="cat-chip" data-cat="appointment">📅 موعد</button>
+            <button type="button" class="cat-chip" data-cat="other">📌 عام</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>العنوان *</label>
+          <input type="text" class="input" id="remTitle" required placeholder="مثال: فيتامين D3 / مذاكرة فيزياء..." />
+        </div>
+
+        <!-- Dynamic category fields -->
+        <div class="field" id="dosageField">
+          <label>الجرعة (اختياري)</label>
+          <input type="text" class="input" id="remDosage" placeholder="مثال: حبة واحدة بعد الغداء" />
+        </div>
+
+        <div class="form-grid" id="studyFields" style="display:none;">
+          <div class="field">
+            <label>المادة</label>
+            <input type="text" class="input" id="remSubject" placeholder="مثال: الفيزياء" />
+          </div>
+          <div class="field">
+            <label>المدة (دقيقة)</label>
+            <input type="number" class="input" id="remDuration" min="10" max="480" value="60" />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label>نظام التكرار</label>
+            <select class="input" id="remRecurrence">
+              <option value="daily">يومياً</option>
+              <option value="every_other_day">يوم ويوم</option>
+              <option value="every_n_days">كل X يوم</option>
+              <option value="weekly">مرة في الأسبوع</option>
+              <option value="specific_days">أيام محددة من الأسبوع</option>
+              <option value="monthly">مرة في الشهر</option>
+              <option value="once">مرة واحدة فقط</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>تاريخ البداية</label>
+            <input type="date" class="input" id="remStartDate" />
+          </div>
+        </div>
+
+        <!-- Interval field (every_n_days) -->
+        <div class="field" id="intervalField" style="display:none;">
+          <label>كل كام يوم؟</label>
+          <input type="number" class="input" id="remIntervalDays" min="1" max="90" value="3" />
+        </div>
+
+        <!-- Days of week picker -->
+        <div class="field" id="daysPickerField" style="display:none;">
+          <label>اختر الأيام</label>
+          <div class="days-chips" id="remDaysChips">
+            <button type="button" class="day-chip" data-day="6">السبت</button>
+            <button type="button" class="day-chip" data-day="0">الأحد</button>
+            <button type="button" class="day-chip" data-day="1">الإثنين</button>
+            <button type="button" class="day-chip" data-day="2">الثلاثاء</button>
+            <button type="button" class="day-chip" data-day="3">الأربعاء</button>
+            <button type="button" class="day-chip" data-day="4">الخميس</button>
+            <button type="button" class="day-chip" data-day="5">الجمعة</button>
+          </div>
+        </div>
+
+        <!-- Monthly day -->
+        <div class="field" id="monthDayField" style="display:none;">
+          <label>يوم كام في الشهر؟</label>
+          <input type="number" class="input" id="remMonthDay" min="1" max="31" value="1" />
+        </div>
+
+        <!-- Multiple times builder -->
+        <div class="field">
+          <div class="label-row">
+            <label>الأوقات (يمكن إضافة أكثر من وقت باليوم)</label>
+            <button type="button" class="link-btn" id="addTimeRowBtn">＋ إضافة وقت آخر</button>
+          </div>
+          <div class="times-list" id="remTimesList"></div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label>تاريخ انتهاء (اختياري)</label>
+            <input type="date" class="input" id="remEndDate" />
+          </div>
+          <div class="field">
+            <label>متابعة لو متعملش بعد (دقيقة)</label>
+            <input type="number" class="input" id="remFollowUp" min="0" max="120" value="15" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>ملاحظات</label>
+          <textarea class="input" id="remNotes" rows="2" placeholder="أي ملاحظات إضافية تظهر في التذكير..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary danger-ghost" id="deleteInModalBtn" style="display:none;">🗑️ حذف</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn-secondary" id="cancelModalBtn">إلغاء</button>
+            <button type="submit" class="btn-primary">حفظ التذكير</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Day Detail Drawer / Quick Popover Modal -->
+  <div class="modal-backdrop" id="dayModal" style="display:none;">
+    <div class="modal-card compact">
+      <div class="modal-header">
+        <h3 id="dayModalTitle">تفاصيل اليوم</h3>
+        <button class="icon-btn" id="closeDayModalBtn">✕</button>
+      </div>
+      <div class="modal-body" id="dayModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary" id="addOnDayBtn">＋ إضافة في هذا اليوم</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Note Editor Modal -->
+  <div class="modal-backdrop" id="noteModal" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="noteModalTitle">ملاحظة جديدة</h3>
+        <button class="icon-btn" id="closeNoteModalBtn">✕</button>
+      </div>
+      <form id="noteForm" class="modal-body" novalidate>
+        <input type="hidden" id="noteId" />
+        <div class="field">
+          <label id="lblNoteTitle">العنوان</label>
+          <input type="text" class="input" id="noteTitle" placeholder="عنوان الملاحظة..." />
+        </div>
+        <div class="field">
+          <label id="lblNoteColor">لون الكارت</label>
+          <div class="note-color-picker" id="noteColorPicker">
+            <button type="button" class="color-dot strawberry active" data-color="strawberry" title="Strawberry"></button>
+            <button type="button" class="color-dot cream" data-color="cream" title="Cream"></button>
+            <button type="button" class="color-dot lavender" data-color="lavender" title="Lavender"></button>
+            <button type="button" class="color-dot sage" data-color="sage" title="Sage"></button>
+            <button type="button" class="color-dot butter" data-color="butter" title="Butter"></button>
+          </div>
+        </div>
+        <div class="field">
+          <label id="lblNoteContent">المحتوى</label>
+          <textarea class="input" id="noteContent" rows="7" placeholder="اكتب ملاحظاتك أو ملخص المذاكرة هنا..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary danger-ghost" id="deleteNoteModalBtn" style="display:none;">🗑️ حذف</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn-secondary" id="cancelNoteModalBtn">إلغاء</button>
+            <button type="submit" class="btn-primary" id="saveNoteBtn">حفظ</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Discord OAuth2 Login Overlay -->
+  <div class="auth-overlay" id="authOverlay" style="display:none;">
+    <div class="auth-card">
+      <img src="/avatar.jpg" alt="PulseSchedule" class="auth-avatar-img" />
+      <h2>PulseSchedule</h2>
+      <p id="authSubtitle">تسجيل الدخول مقصور على الأدمن والمستخدم المصرح له فقط.</p>
+      <div class="auth-setup-note" id="authSetupNote" style="display:none;">
+        ⚠️ لتفعيل القفل بـ Discord OAuth2: أضف <code>DISCORD_CLIENT_ID</code> و <code>DISCORD_CLIENT_SECRET</code> في ملف <code>.env</code> وأضف هذا الرابط في OAuth2 Redirects:
+        <br /><code id="authRedirectPreview"></code>
+      </div>
+      <a href="/auth/login" class="btn-primary auth-login-btn" id="discordLoginBtn">تسجيل الدخول بحساب ديسكورد</a>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
