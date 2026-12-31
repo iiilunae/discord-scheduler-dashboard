@@ -1,0 +1,38 @@
+{
+  "name": "discord-scheduler-dashboard",
+  "version": "1.0.0",
+  "description": "PulseSchedule - Caring Discord reminder bot for medications, study schedules, and daily life with a Notion & Google Calendar style web dashboard.",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "register-commands": "node src/deploy-commands.js"
+  },
+  "keywords": [
+    "discord",
+    "bot",
+    "reminders",
+    "medication",
+    "study-schedule",
+    "dashboard",
+    "calendar",
+    "notion"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@discordjs/voice": "^0.19.2",
+    "@distube/ytdl-core": "^5.2.1",
+    "cors": "^2.8.5",
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "ffmpeg-static": "^5.3.0",
+    "libsodium-wrappers": "^0.8.4",
+    "opusscript": "^0.0.8",
+    "socket.io": "^4.8.1",
+    "yt-search": "^2.13.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}
